@@ -1,0 +1,40 @@
+name: Android build check
+on:
+  push:
+    branches: [android-build]
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: github.repository == '0verL1nk/tide-releases' && github.repository_id == '1520132647' && github.ref == 'refs/heads/android-build'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify snapshot and build preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum --strict --quiet -c SOURCE.sha256
+          diff -u <(git ls-files | grep -vxF SOURCE.sha256 | LC_ALL=C sort) <(cut -c67- SOURCE.sha256 | LC_ALL=C sort)
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          export GRADLE_USER_HOME="$RUNNER_TEMP/gradle-local"
+          archive="$RUNNER_TEMP/gradle.zip"
+          curl -fsSL --retry 2 https://services.gradle.org/distributions/gradle-8.11.1-bin.zip -o "$archive"
+          echo "f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6  $archive" | sha256sum -c -
+          unzip -q "$archive" -d "$RUNNER_TEMP"
+          cd android
+          "$RUNNER_TEMP/gradle-8.11.1/bin/gradle" --no-daemon --no-build-cache --console=plain --max-workers 3 testDebugUnitTest assembleDebug
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          result = Path('build/test-results/testDebugUnitTest/TEST-dev.tide.link.ObservationTest.xml')
+          suite = ET.parse(result).getroot()
+          if any(int(suite.attrib[key]) != expected for key, expected in [('tests',4),('skipped',0),('failures',0),('errors',0)]):
+              raise SystemExit('Incomplete test suite')
+          print('4 synthetic tests passed')
+          PY
+          sha256sum build/outputs/apk/debug/*.apk

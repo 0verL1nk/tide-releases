@@ -1,0 +1,63 @@
+plugins {
+    id 'com.android.application' version '8.9.2'
+    id 'org.jetbrains.kotlin.android' version '2.1.21'
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.1.21'
+}
+android {
+    namespace 'dev.tide.link'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'dev.tide.link.buildcheck'
+        minSdk 26
+        targetSdk 35
+        versionCode 11
+        versionName '0.5.6'
+    }
+    buildTypes {
+        debug { applicationIdSuffix '.preview' }
+    }
+    sourceSets.main {
+        manifest.srcFile 'AndroidManifest.xml'
+        res.srcDirs = ['res']
+    }
+    buildFeatures { compose true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies {
+    def bom = platform('androidx.compose:compose-bom:2025.08.01')
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+    implementation bom
+    implementation 'androidx.activity:activity-compose:1.10.1'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.9.2'
+}
+
+// Keep the production sources out of Gradle's generated output trees.
+def appSource = tasks.register('appSource', Sync) {
+    from('Main.kt','Updates.kt','Session.kt','LedgerRepository.kt','ObservationRepository.kt','LifecycleRepository.kt',
+        'PortfolioState.kt',
+        'PortfolioSync.kt',
+        'Navigation.kt',
+        'DetailSheets.kt',
+        'TransactionScreen.kt',
+        'LoginScreen.kt',
+        'OverviewScreen.kt',
+        'AdviceCard.kt',
+        'NetWorthChart.kt',
+        'AllocationSheet.kt',
+        'HoldingsScreen.kt',
+        'HistoryScreen.kt',
+        'PortfolioScreen.kt',
+        'AssetRecords.kt','ReportedOverview.kt',
+        'LoadingStates.kt',
+        'TideDesign.kt',
+        'PortfolioModel.kt',
+        'PortfolioCharts.kt')
+    into(layout.buildDirectory.dir('tideSource/main'))
+}
+kotlin.sourceSets.main.kotlin.srcDir(appSource)
+preBuild.dependsOn appSource
